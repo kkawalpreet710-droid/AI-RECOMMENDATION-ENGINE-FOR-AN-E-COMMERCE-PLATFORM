@@ -49,7 +49,9 @@ reflex run
 ```
 
 👉 App will be available at:
-http://127.0.0.1:8000
+   http://localhost:3000
+
+   (The backend API runs separately at http://127.0.0.1:8000 — you don't need to open this directly.)
 
 ---
 
