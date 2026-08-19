@@ -4,7 +4,6 @@ import pandas as pd
 import re
 from config import DATA_PATH
 
-
 def _compute_price(pid: int) -> int:
     """Same price logic used elsewhere in the app (home page, context builder)."""
     base = (int(pid) * 137 + 479) % 4500
@@ -40,26 +39,26 @@ def _get_relevant_products_context(user_query: str, data_path=DATA_PATH, top_n=8
         if not all(c in df.columns for c in required):
             return ""
 
+        # drop rows with corrupted/invalid ProdID (int32 overflow artifacts in the dataset)
+        df = df[(df['ProdID'] > 0) & (df['ProdID'] < 2_147_483_647)]
+
         query_lower = user_query.lower()
         price_ceiling = _extract_price_ceiling(query_lower)
         keywords = _extract_keywords(query_lower)
 
-        # keyword match against category and brand (case-insensitive, partial match)
-        category_match = df['Category'].astype(str).str.lower().apply(
+        category_match = df['Category'].fillna('').astype(str).str.lower().apply(
             lambda c: any(word in c for word in keywords)
         )
-        brand_match = df['Brand'].astype(str).str.lower().apply(
+        brand_match = df['Brand'].fillna('').astype(str).str.lower().apply(
             lambda b: any(word in b for word in keywords)
         )
         keyword_filtered = df[category_match | brand_match]
 
-        # if the query mentioned a price ceiling, apply it (compute price per row)
         if not keyword_filtered.empty and price_ceiling is not None:
             keyword_filtered = keyword_filtered[
                 keyword_filtered['ProdID'].apply(lambda pid: _compute_price(pid) <= price_ceiling)
             ]
 
-        # decide which dataframe to actually use
         use_df = keyword_filtered if not keyword_filtered.empty else df
 
         agg = {'Rating': 'mean', "User's ID": 'count', 'Category': 'first', 'Brand': 'first'}
